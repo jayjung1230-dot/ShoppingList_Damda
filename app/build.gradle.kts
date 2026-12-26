@@ -17,7 +17,14 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            // Directly installable sideload signing; replace with Play Store keystore for store launch
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
