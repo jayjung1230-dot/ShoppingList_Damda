@@ -352,74 +352,92 @@ fun HomeScreen(
             }
         }
 
-        // Dynamic Category Filter Chips
+        // Dynamic Category Filter Chips (fixed left label + scrollable chips)
         if (visibleFolders.isNotEmpty()) {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                item(key = "cat_all") {
-                    FilterChip(
-                        selected = selectedFolderId == null,
-                        onClick = { selectedFolderId = null },
-                        label = { Text("전체") },
-                    )
-                }
-                items(visibleFolders, key = { "cat_${it.id}" }) { folder ->
-                    FilterChip(
-                        selected = selectedFolderId == folder.id,
-                        onClick = {
-                            selectedFolderId = if (selectedFolderId == folder.id) null else folder.id
-                        },
-                        label = { Text(folder.name) },
-                    )
+                Text(
+                    text = "카테고리",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.width(56.dp),
+                )
+                LazyRow(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(end = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    item(key = "cat_all") {
+                        FilterChip(
+                            selected = selectedFolderId == null,
+                            onClick = { selectedFolderId = null },
+                            label = { Text("전체") },
+                        )
+                    }
+                    items(visibleFolders, key = { "cat_${it.id}" }) { folder ->
+                        FilterChip(
+                            selected = selectedFolderId == folder.id,
+                            onClick = {
+                                selectedFolderId = if (selectedFolderId == folder.id) null else folder.id
+                            },
+                            label = { Text(folder.name) },
+                        )
+                    }
                 }
             }
         }
 
-        // Dynamic Mall Filter Strip + Sort Toggle
+        // Dynamic Mall Filter Strip + Sort Toggle (fixed left label + scrollable chips)
         if (visibleMalls.isNotEmpty()) {
-            LazyRow(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(start = 16.dp, top = 2.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                item(key = "mall_label") {
-                    Text(
-                        text = "판매처",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(end = 2.dp),
-                    )
-                }
-                item(key = "mall_all") {
-                    FilterChip(
-                        selected = selectedMall == null,
-                        onClick = { selectedMall = null },
-                        label = { Text("전체") },
-                    )
-                }
-                items(visibleMalls, key = { "mall_$it" }) { mall ->
-                    FilterChip(
-                        selected = selectedMall == mall,
-                        onClick = { selectedMall = if (selectedMall == mall) null else mall },
-                        label = { Text(mall) },
-                    )
-                }
-                item(key = "mall_sort") {
-                    Spacer(modifier = Modifier.size(6.dp))
-                    FilterChip(
-                        selected = false,
-                        onClick = {
-                            val nextIdx = (sortOption.ordinal + 1) % HomeSortOption.entries.size
-                            sortOption = HomeSortOption.entries[nextIdx]
-                        },
-                        label = { Text("정렬: ${sortOption.label}") },
-                    )
+                Text(
+                    text = "판매처",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.width(56.dp),
+                )
+                LazyRow(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(end = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    item(key = "mall_all") {
+                        FilterChip(
+                            selected = selectedMall == null,
+                            onClick = { selectedMall = null },
+                            label = { Text("전체") },
+                        )
+                    }
+                    items(visibleMalls, key = { "mall_$it" }) { mall ->
+                        FilterChip(
+                            selected = selectedMall == mall,
+                            onClick = { selectedMall = if (selectedMall == mall) null else mall },
+                            label = { Text(mall) },
+                        )
+                    }
+                    item(key = "mall_sort") {
+                        FilterChip(
+                            selected = false,
+                            onClick = {
+                                val nextIdx = (sortOption.ordinal + 1) % HomeSortOption.entries.size
+                                sortOption = HomeSortOption.entries[nextIdx]
+                            },
+                            label = { Text("정렬: ${sortOption.label}") },
+                        )
+                    }
                 }
             }
         }
