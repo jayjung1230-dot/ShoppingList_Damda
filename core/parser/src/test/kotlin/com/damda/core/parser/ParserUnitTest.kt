@@ -167,4 +167,37 @@ class ParserUnitTest {
         assertEquals("오늘의집", SharePayloadExtractor.detectMallName("https://ozip.me/abc123"))
         assertEquals("아마존", SharePayloadExtractor.detectMallName("https://a.co/d/abc123"))
     }
+
+    @Test
+    fun parseDocument_preservesUnformattedFourPlusDigitMetaAndForeignPrices() {
+        val krHtml = """
+            <html>
+            <head>
+              <meta property="og:title" content="무신사 스탠다드 슬랙스" />
+              <meta property="product:price:amount" content="39900" />
+            </head>
+            <body>정상 판매중</body>
+            </html>
+        """.trimIndent()
+        val krResult = HtmlProductExtractor.parseDocument(
+            Jsoup.parse(krHtml, "https://www.musinsa.com/products/100"),
+            "https://www.musinsa.com/products/100",
+        )
+        assertEquals(39_900L, krResult.baseSalePrice)
+
+        val usHtml = """
+            <html>
+            <head>
+              <meta property="og:title" content="MacBook Air" />
+              <meta property="product:price:currency" content="USD" />
+            </head>
+            <body>Special deal $1299.99 today</body>
+            </html>
+        """.trimIndent()
+        val usResult = HtmlProductExtractor.parseDocument(
+            Jsoup.parse(usHtml, "https://www.amazon.com/dp/B0TEST"),
+            "https://www.amazon.com/dp/B0TEST",
+        )
+        assertEquals(1299.99, usResult.originalCurrencyPrice!!, 0.001)
+    }
 }

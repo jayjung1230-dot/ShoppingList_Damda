@@ -591,7 +591,7 @@ fun ProductDetailScreen(
 
             // Monthly Budget Impact Card (when monthlyBudgetLimit > 0)
             if (settings.monthlyBudgetLimit > 0L) {
-                val totalOrderAmount = currentProduct.currentPrice * currentProduct.quantity
+                val totalOrderAmount = DamdaFormatters.effectiveKrwUnitPrice(currentProduct) * currentProduct.quantity
                 val remainingBefore = settings.monthlyBudgetLimit - thisMonthSpent
                 val remainingAfter = remainingBefore - totalOrderAmount
                 val isOverBudget = remainingAfter < 0L

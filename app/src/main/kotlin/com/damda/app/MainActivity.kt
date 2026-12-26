@@ -70,7 +70,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        notificationProductId = extractNotificationProductId(intent)
+        if (savedInstanceState == null) {
+            notificationProductId = extractNotificationProductId(intent)
+        }
         val repository = (application as DamdaApplication).container.repository
         setContent {
             val settings by repository.syncSettings.collectAsState(initial = SyncSettings())
@@ -94,7 +96,10 @@ class MainActivity : ComponentActivity() {
                 DamdaRoot(
                     repository = repository,
                     deepLinkProductId = notificationProductId,
-                    onConsumeDeepLink = { notificationProductId = null },
+                    onConsumeDeepLink = {
+                        notificationProductId = null
+                        intent?.removeExtra(DamdaNotifier.EXTRA_PRODUCT_ID)
+                    },
                 )
             }
         }

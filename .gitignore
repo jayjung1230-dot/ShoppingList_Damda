@@ -13,4 +13,5 @@
 *.jks
 *.keystore
 *.apk
+!/Damda.apk
 *.aab

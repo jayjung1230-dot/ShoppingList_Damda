@@ -142,7 +142,7 @@ object HtmlProductExtractor {
     private val gmarketCouponPriceRegex = Regex("""(?:"|&quot;)coupon_price(?:"|&quot;)\s*:\s*(?:"|&quot;)?(\d+)(?:"|&quot;)?""")
     private val gmarketDcPriceRegex = Regex("""(?:"|&quot;)(?:DCPRICE|promotion_price)(?:"|&quot;)\s*:\s*(?:"|&quot;)?(\d+)(?:"|&quot;)?""")
     private val krwPriceRegex = Regex("""(\d{1,3}(?:,\d{3})+)\s*원""")
-    private val foreignPriceRegex = Regex("""(\$|US\$|USD\s*|€|£|¥)\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)""")
+    private val foreignPriceRegex = Regex("""(\$|US\$|USD\s*|€|£|¥)\s*(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)""")
 
     private val titleSuffixCleanups = listOf(
         Regex("""\s*-\s*사이즈\s*&\s*후기\s*\|\s*무신사.*$"""),
@@ -374,7 +374,7 @@ object HtmlProductExtractor {
     }
 
     private fun parseDecimalAmount(text: String): Double? =
-        Regex("""(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)""")
+        Regex("""(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)""")
             .find(text)?.groupValues?.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
 
     private fun cleanTitle(raw: String): String {
@@ -512,7 +512,10 @@ class UrlParserEngine(
         val useStage2Identity = stage1.status == ProductStatus.PARSE_FAILED || isShortRedirectUrl(stage1.url)
         val mergedUrl = if (useStage2Identity && stage2.url.isNotBlank()) stage2.url else stage1.url
         val mergedMall = if (useStage2Identity && stage2.mallName.isNotBlank()) stage2.mallName else stage1.mallName
-        val mergedTitle = if (stage1.status != ProductStatus.PARSE_FAILED && stage1.title != "상품 정보 확인 필요") {
+        val stage1TitleInvalid = stage1.status == ProductStatus.PARSE_FAILED ||
+            stage1.title == "상품 정보 확인 필요" ||
+            stage1.title == "상품명 입력 필요"
+        val mergedTitle = if (!stage1TitleInvalid) {
             stage1.title
         } else {
             stage2.title
@@ -528,7 +531,7 @@ class UrlParserEngine(
             currencyCode = if (useStage2Price) stage2.currencyCode else stage1.currencyCode,
             originalCurrencyPrice = if (useStage2Price) stage2.originalCurrencyPrice else stage1.originalCurrencyPrice,
             suggestedOptionText = stage1.suggestedOptionText ?: stage2.suggestedOptionText,
-            status = if (stage1.status == ProductStatus.PARSE_FAILED) stage2.status else stage1.status,
+            status = if (useStage2Price) stage2.status else stage1.status,
             suggestedCategoryName = CategoryAutoSuggester.suggest(mergedMall, mergedTitle),
         )
     }

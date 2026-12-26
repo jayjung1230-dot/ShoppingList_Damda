@@ -36,6 +36,11 @@
 | **BUG-26** | 2026-12-26 | 🟡 중간 | `DamdaFormatters.kt`<br>`DamdaSyncScheduler.kt`<br>`HomeScreen.kt`<br>`ProductDetailScreen.kt`<br>`FolderShareBottomSheet.kt`<br>`WishlistShareFormatter.kt`<br>`DamdaPriceDropWidgetProvider.kt`<br>`MainActivity.kt` | `effectiveKrwUnitPrice()`로 예산·구매·공유·위젯 환율 일원화, 일일/주기 동기화 전 당일 환율 갱신, 위젯 즉시 갱신 및 `0원` 가드 추가 |
 | **BUG-27** | 2026-12-26 | 🟢 낮음 | `ProductDetailScreen.kt` | 상세 삭제 확인 다이얼로그에 `단가 × 수량` 합계 금액 표시로 실제 충동구매 방어 기록과 일치시킴 |
 | **BUG-28** | 2026-12-26 | 🟢 낮음 | `UrlParserEngine.kt` | 미언급 대표 몰(롯데온·W컨셉·알라딘·교보문고·현대Hmall·이케아·아이허브·이베이·큐텐) 및 공유 단축 도메인(`ozip.me`, `a.co`, `amzn.to`, `11st.kr`) 몰명 매핑 + JSON-LD `"name"` 제목 폴백 추가 |
+| **BUG-29** | 2026-12-26 | 🔴 높음 | `UrlParserEngine.kt` | `parseDecimalAmount()` 및 `foreignPriceRegex`의 `(?:,\d{3})*`를 `(?:,\d{3})+`로 수정해 쉼표 없는 4자리 이상 가격(`39900`, `$1299.99`) 절삭 회귀 해결 + 회귀 테스트 추가 |
+| **BUG-30** | 2026-12-26 | 🟡 중간 | `MainActivity.kt` | 알림 딥링크 `savedInstanceState == null` 가드 및 소비 시 `intent.removeExtra(EXTRA_PRODUCT_ID)` 추가로 다크 모드 전환·재생성 시 재이동 방지 |
+| **BUG-31** | 2026-12-26 | 🟡 중간 | `UrlParserEngine.kt` | `mergeResults()`에서 SPA 빈 껍데기(`"상품명 입력 필요"` / `baseSalePrice == null`) 폴백 시 2단계 WebView 제목·상태를 우선 반영 |
+| **BUG-32** | 2026-12-26 | 🟡 중간 | `DamdaRepository.kt` | `refreshEntity()`에서 `baseSalePrice == null` 시 기존 외화 `currencyCode` 보존 + `0원` 저장 상품도 목표가 이하 갱신 시 `targetReached` 알림 발송 |
+| **BUG-33** | 2026-12-26 | 🟡 중간 | `HomeScreen.kt`<br>`ProductDetailScreen.kt`<br>`DamdaRepository.kt`<br>`DeliberationReminderWorker.kt` | 미선택 예산 바·삭제 다이얼로그·상품 비교 시트·상세 월 예산 카드·충동방어 저장·고민 타이머 알림까지 실시간 외화 환산가(`effectiveKrwUnitPrice`) 일원화 및 `0원` 표기 제거 |
 
 ---
 

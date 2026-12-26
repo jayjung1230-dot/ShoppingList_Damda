@@ -550,7 +550,7 @@ fun HomeScreen(
                             text = DamdaFormatters.formatKrw(
                                 if (selectedProducts.isEmpty()) {
                                     filteredProducts.filter { it.status != ProductStatus.DISCONTINUED }
-                                        .sumOf { it.currentPrice * it.quantity }
+                                        .sumOf { DamdaFormatters.effectiveKrwUnitPrice(it) * it.quantity }
                                 } else {
                                     budgetTotal
                                 },
@@ -598,13 +598,14 @@ fun HomeScreen(
 
     pendingDeleteProduct?.let { target ->
         var recordImpulseDefense by remember(target.id) { mutableStateOf(true) }
+        val targetTotal = DamdaFormatters.effectiveKrwUnitPrice(target) * target.quantity
         AlertDialog(
             onDismissRequest = { pendingDeleteProduct = null },
             title = { Text("상품 삭제") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("'${target.title}'을(를) 쇼핑리스트에서 삭제할까요?")
-                    if (target.currentPrice > 0L) {
+                    if (targetTotal > 0L) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.clickable { recordImpulseDefense = !recordImpulseDefense },
@@ -614,7 +615,7 @@ fun HomeScreen(
                                 onCheckedChange = { recordImpulseDefense = it },
                             )
                             Text(
-                                text = "고민 끝에 안 산 금액(${DamdaFormatters.formatKrw(target.currentPrice * target.quantity)})을 충동구매 방어 리포트에 기록",
+                                text = "고민 끝에 안 산 금액(${DamdaFormatters.formatKrw(targetTotal)})을 충동구매 방어 리포트에 기록",
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -659,8 +660,9 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val cheapest = selectedProducts.minOfOrNull { it.currentPrice } ?: 0L
+                    val cheapest = selectedProducts.minOfOrNull { DamdaFormatters.effectiveKrwUnitPrice(it) } ?: 0L
                     selectedProducts.forEach { p ->
+                        val unitKrw = DamdaFormatters.effectiveKrwUnitPrice(p)
                         val days = ((System.currentTimeMillis() - p.createdAt) / 86_400_000L).toInt().coerceAtLeast(0)
                         Surface(
                             modifier = Modifier.weight(1f),
@@ -686,23 +688,23 @@ fun HomeScreen(
                                 )
                                 HorizontalDivider()
                                 Text(
-                                    text = "단가 ${DamdaFormatters.formatKrw(p.currentPrice)}",
+                                    text = "단가 ${DamdaFormatters.formatKrw(unitKrw)}",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (p.currentPrice == cheapest) DamdaColors.SuccessMint else MaterialTheme.colorScheme.onSurface,
+                                    color = if (unitKrw == cheapest) DamdaColors.SuccessMint else MaterialTheme.colorScheme.onSurface,
                                 )
                                 if (p.quantity > 1) {
                                     Text(
-                                        text = "${p.quantity}개 합계 ${DamdaFormatters.formatKrw(p.currentPrice * p.quantity)}",
+                                        text = "${p.quantity}개 합계 ${DamdaFormatters.formatKrw(unitKrw * p.quantity)}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Medium,
                                     )
                                 }
                                 Text(
-                                    text = if (p.currentPrice == cheapest) "단가 최저" else "단가 +${DamdaFormatters.formatKrw(p.currentPrice - cheapest)}",
+                                    text = if (unitKrw == cheapest) "단가 최저" else "단가 +${DamdaFormatters.formatKrw(unitKrw - cheapest)}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (p.currentPrice == cheapest) DamdaColors.SuccessMint else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (unitKrw == cheapest) DamdaColors.SuccessMint else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Text(
                                     text = "D+${days}일 고민",

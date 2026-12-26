@@ -1,5 +1,7 @@
 package com.damda.core.data
 
+import com.damda.core.currency.CurrencyCode
+import com.damda.core.currency.ExchangeRateStore
 import com.damda.core.database.DamdaDatabase
 import com.damda.core.database.FolderEntity
 import com.damda.core.database.ImpulseSavedEntity
@@ -156,13 +158,19 @@ class DamdaRepository(
     }
 
     suspend fun deleteProductWithImpulseCheck(product: Product, recordAsImpulseSaved: Boolean) {
-        if (recordAsImpulseSaved && product.currentPrice > 0L) {
+        val code = CurrencyCode.fromCode(product.currencyCode)
+        val effectiveUnitPrice = if (code != CurrencyCode.KRW && product.originalCurrencyPrice != null) {
+            ExchangeRateStore.toKrwTruncated(product.originalCurrencyPrice!!, code)
+        } else {
+            product.currentPrice
+        }
+        if (recordAsImpulseSaved && effectiveUnitPrice > 0L) {
             val days = ((System.currentTimeMillis() - product.createdAt) / 86_400_000L).toInt().coerceAtLeast(0)
             database.impulseSavedDao().insert(
                 ImpulseSavedEntity(
                     title = product.title,
                     mallName = product.mallName,
-                    savedAmount = product.currentPrice * product.quantity.coerceAtLeast(1),
+                    savedAmount = effectiveUnitPrice * product.quantity.coerceAtLeast(1),
                     deliberationDays = days,
                     recordedAt = System.currentTimeMillis(),
                 ),
@@ -249,14 +257,19 @@ class DamdaRepository(
             return null
         }
 
+        val hasNewPrice = parsed.baseSalePrice != null
         val newPrice = parsed.baseSalePrice ?: previousPrice
         val prevLowest = entity.lowestPrice.takeIf { it > 0L } ?: previousPrice
         val newLowest = if (newPrice > 0L && (prevLowest <= 0L || newPrice < prevLowest)) newPrice else prevLowest
         val updated = entity.copy(
             currentPrice = newPrice,
             lowestPrice = newLowest,
-            currencyCode = parsed.currencyCode,
-            originalCurrencyPrice = parsed.originalCurrencyPrice ?: entity.originalCurrencyPrice,
+            currencyCode = if (hasNewPrice) parsed.currencyCode else entity.currencyCode,
+            originalCurrencyPrice = if (hasNewPrice) {
+                parsed.originalCurrencyPrice ?: entity.originalCurrencyPrice
+            } else {
+                entity.originalCurrencyPrice
+            },
             status = parsed.status.name,
             imageUrl = parsed.imageUrl ?: entity.imageUrl,
             brand = parsed.brand ?: entity.brand,
@@ -269,7 +282,7 @@ class DamdaRepository(
         val targetPrice = entity.targetPrice
         val targetReached = targetPrice != null &&
             newPrice in 1..targetPrice &&
-            previousPrice > targetPrice
+            (previousPrice == 0L || previousPrice > targetPrice)
         val significantDrop = previousPrice > 0 &&
             newPrice in 1 until previousPrice &&
             ((previousPrice - newPrice).toDouble() / previousPrice.toDouble()) >= 0.05

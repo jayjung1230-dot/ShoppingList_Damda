@@ -18,6 +18,7 @@ android {
 
 dependencies {
     api(projects.core.model)
+    implementation(projects.core.currency)
     implementation(projects.core.database)
     implementation(projects.core.datastore)
     implementation(projects.core.parser)
