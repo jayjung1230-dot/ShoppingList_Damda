@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -353,19 +354,19 @@ fun HomeScreen(
 
         // Dynamic Category Filter Chips
         if (visibleFolders.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilterChip(
-                    selected = selectedFolderId == null,
-                    onClick = { selectedFolderId = null },
-                    label = { Text("전체") },
-                )
-                visibleFolders.forEach { folder ->
+                item(key = "cat_all") {
+                    FilterChip(
+                        selected = selectedFolderId == null,
+                        onClick = { selectedFolderId = null },
+                        label = { Text("전체") },
+                    )
+                }
+                items(visibleFolders, key = { "cat_${it.id}" }) { folder ->
                     FilterChip(
                         selected = selectedFolderId == folder.id,
                         onClick = {
@@ -379,41 +380,47 @@ fun HomeScreen(
 
         // Dynamic Mall Filter Strip + Sort Toggle
         if (visibleMalls.isNotEmpty()) {
-            Row(
+            LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(vertical = 4.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "판매처",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(end = 2.dp),
-                )
-                FilterChip(
-                    selected = selectedMall == null,
-                    onClick = { selectedMall = null },
-                    label = { Text("전체") },
-                )
-                visibleMalls.forEach { mall ->
+                item(key = "mall_label") {
+                    Text(
+                        text = "판매처",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = 2.dp),
+                    )
+                }
+                item(key = "mall_all") {
+                    FilterChip(
+                        selected = selectedMall == null,
+                        onClick = { selectedMall = null },
+                        label = { Text("전체") },
+                    )
+                }
+                items(visibleMalls, key = { "mall_$it" }) { mall ->
                     FilterChip(
                         selected = selectedMall == mall,
                         onClick = { selectedMall = if (selectedMall == mall) null else mall },
                         label = { Text(mall) },
                     )
                 }
-                Spacer(modifier = Modifier.size(6.dp))
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        val nextIdx = (sortOption.ordinal + 1) % HomeSortOption.entries.size
-                        sortOption = HomeSortOption.entries[nextIdx]
-                    },
-                    label = { Text("정렬: ${sortOption.label}") },
-                )
+                item(key = "mall_sort") {
+                    Spacer(modifier = Modifier.size(6.dp))
+                    FilterChip(
+                        selected = false,
+                        onClick = {
+                            val nextIdx = (sortOption.ordinal + 1) % HomeSortOption.entries.size
+                            sortOption = HomeSortOption.entries[nextIdx]
+                        },
+                        label = { Text("정렬: ${sortOption.label}") },
+                    )
+                }
             }
         }
 
