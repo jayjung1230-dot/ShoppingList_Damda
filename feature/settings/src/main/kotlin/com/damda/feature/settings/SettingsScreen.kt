@@ -266,6 +266,14 @@ fun SettingsScreen(
                         scope.launch { repository.updateNotifyDiscontinued(it) }
                     },
                 )
+                ToggleRow(
+                    title = "다시 생각하기 (고민 타이머) 알림",
+                    checked = settings.notifyDeliberation,
+                    onCheckedChange = {
+                        if (it) onRequestNotificationPermission()
+                        scope.launch { repository.updateNotifyDeliberation(it) }
+                    },
+                )
             }
         }
 

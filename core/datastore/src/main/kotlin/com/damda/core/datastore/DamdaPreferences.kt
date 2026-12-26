@@ -23,6 +23,7 @@ class DamdaPreferences(private val context: Context) {
         val NOTIFY_TARGET_REACHED = booleanPreferencesKey("notify_target_reached")
         val NOTIFY_PRICE_DROP = booleanPreferencesKey("notify_price_drop")
         val NOTIFY_DISCONTINUED = booleanPreferencesKey("notify_discontinued")
+        val NOTIFY_DELIBERATION = booleanPreferencesKey("notify_deliberation")
         val LAST_AUTO_SYNC_DATE = stringPreferencesKey("last_auto_sync_date")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val REMOTE_RULES_URL = stringPreferencesKey("remote_rules_url")
@@ -42,6 +43,7 @@ class DamdaPreferences(private val context: Context) {
             notifyTargetReached = prefs[Keys.NOTIFY_TARGET_REACHED] ?: true,
             notifyPriceDrop = prefs[Keys.NOTIFY_PRICE_DROP] ?: true,
             notifyDiscontinued = prefs[Keys.NOTIFY_DISCONTINUED] ?: true,
+            notifyDeliberation = prefs[Keys.NOTIFY_DELIBERATION] ?: true,
             lastAutoSyncDate = prefs[Keys.LAST_AUTO_SYNC_DATE],
             themeMode = themeMode,
             remoteRulesUrl = prefs[Keys.REMOTE_RULES_URL].orEmpty(),
@@ -69,6 +71,10 @@ class DamdaPreferences(private val context: Context) {
 
     suspend fun updateNotifyDiscontinued(enabled: Boolean) {
         context.damdaDataStore.edit { it[Keys.NOTIFY_DISCONTINUED] = enabled }
+    }
+
+    suspend fun updateNotifyDeliberation(enabled: Boolean) {
+        context.damdaDataStore.edit { it[Keys.NOTIFY_DELIBERATION] = enabled }
     }
 
     suspend fun updateLastAutoSyncDate(isoDate: String) {

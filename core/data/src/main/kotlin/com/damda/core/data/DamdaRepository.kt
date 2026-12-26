@@ -412,6 +412,7 @@ class DamdaRepository(
     suspend fun updateNotifyTargetReached(enabled: Boolean) = preferences.updateNotifyTargetReached(enabled)
     suspend fun updateNotifyPriceDrop(enabled: Boolean) = preferences.updateNotifyPriceDrop(enabled)
     suspend fun updateNotifyDiscontinued(enabled: Boolean) = preferences.updateNotifyDiscontinued(enabled)
+    suspend fun updateNotifyDeliberation(enabled: Boolean) = preferences.updateNotifyDeliberation(enabled)
     suspend fun updateLastAutoSyncDate(isoDate: String) = preferences.updateLastAutoSyncDate(isoDate)
     suspend fun updateThemeMode(mode: AppThemeMode) = preferences.updateThemeMode(mode)
     suspend fun updateRemoteRulesUrl(url: String) = preferences.updateRemoteRulesUrl(url)

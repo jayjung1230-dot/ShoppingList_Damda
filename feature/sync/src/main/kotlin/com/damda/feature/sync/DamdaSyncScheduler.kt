@@ -32,21 +32,30 @@ object SyncAlertDispatcher {
 
     fun dispatch(context: Context, settings: SyncSettings, alerts: List<SyncAlertEvent>) {
         alerts.forEach { event ->
-            val message = when {
-                event.targetReached && settings.notifyTargetReached ->
-                    "목표가 도달! [${event.mallName}] ${event.title} → ${krw.format(event.newPrice)}원"
-                event.significantDrop && settings.notifyPriceDrop ->
-                    "가격 하락! [${event.mallName}] ${event.title} (${krw.format(event.previousPrice)}원 → ${krw.format(event.newPrice)}원)"
-                event.becameDiscontinued && settings.notifyDiscontinued ->
-                    "판매 중지 알림: [${event.mallName}] ${event.title} 상품이 판매 종료되었습니다."
+            val notificationContent: Pair<String, String>? = when {
+                event.targetReached && settings.notifyTargetReached -> {
+                    val body = if (event.previousPrice > 0L) {
+                        "[${event.mallName}] ${event.title}의 가격이 ${krw.format(event.previousPrice)}원에서 ${krw.format(event.newPrice)}원으로 변경되었어요! (목표가 도달)"
+                    } else {
+                        "[${event.mallName}] ${event.title}의 가격이 ${krw.format(event.newPrice)}원으로 목표가에 도달했어요!"
+                    }
+                    "Damda 목표가 도달 알림" to body
+                }
+                event.significantDrop && settings.notifyPriceDrop -> {
+                    val body = "[${event.mallName}] ${event.title}의 가격이 ${krw.format(event.previousPrice)}원에서 ${krw.format(event.newPrice)}원으로 변경되었어요!"
+                    "Damda 가격 하락 알림" to body
+                }
+                event.becameDiscontinued && settings.notifyDiscontinued -> {
+                    "Damda 판매 중지 알림" to "[${event.mallName}] ${event.title} 상품이 판매 종료되었어요."
+                }
                 else -> null
             }
-            if (message != null) {
+            if (notificationContent != null) {
                 DamdaNotifier.notifyPriceEvent(
                     context = context,
                     notificationId = event.productId.toInt(),
-                    title = "Damda 가격 알림",
-                    body = message,
+                    title = notificationContent.first,
+                    body = notificationContent.second,
                     productId = event.productId,
                 )
             }

@@ -25,16 +25,20 @@ class DeliberationReminderWorker(
         if (productId <= 0L) return Result.success()
 
         val provider = applicationContext as? DamdaSyncRepositoryProvider ?: return Result.success()
-        val product = provider.provideDamdaRepository().observeProduct(productId).firstOrNull()
+        val repository = provider.provideDamdaRepository()
+        val settings = repository.getSyncSettingsOnce()
+        if (!settings.notifyDeliberation) return Result.success()
+
+        val product = repository.observeProduct(productId).firstOrNull()
         // Only remind if the item is still in the active wishlist (not purchased or deleted)
         if (product == null || product.isPurchased) return Result.success()
 
         val krw = NumberFormat.getNumberInstance(Locale.KOREA).format(product.currentPrice)
-        DamdaNotifier.notifyPriceEvent(
+        DamdaNotifier.notifyDeliberationEvent(
             context = applicationContext,
             notificationId = 50_000 + productId.toInt(),
-            title = "Damda 고민 타이머 (${days}일 경과)",
-            body = "${days}일 전 담은 [${product.mallName}] ${product.title} (${krw}원), 아직도 필요하신가요?",
+            title = "Damda 다시 생각하기 (${days}일 경과)",
+            body = "${days}일 전 담아둔 [${product.mallName}] ${product.title} (${krw}원), 지금도 꼭 필요하신가요?",
             productId = product.id,
         )
         return Result.success()

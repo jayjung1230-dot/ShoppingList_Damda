@@ -74,6 +74,7 @@ import coil.compose.AsyncImage
 import com.damda.core.analytics.BuyTimingGrade
 import com.damda.core.analytics.PriceInsightAnalyzer
 import com.damda.core.data.DamdaRepository
+import com.damda.core.data.SyncAlertEvent
 import com.damda.core.model.PriceRecord
 import com.damda.core.model.Product
 import com.damda.core.model.ProductStatus
@@ -101,6 +102,7 @@ fun ProductDetailScreen(
     onBack: () -> Unit,
     onRequestNotificationPermission: () -> Unit = {},
     onScheduleDeliberationReminder: (Product, Int) -> Unit = { _, _ -> },
+    onSyncAlert: (SyncAlertEvent) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -203,7 +205,8 @@ fun ProductDetailScreen(
                         onClick = {
                             scope.launch {
                                 isRefreshing = true
-                                repository.refreshProduct(currentProduct.id)
+                                val alert = repository.refreshProduct(currentProduct.id)
+                                if (alert != null) onSyncAlert(alert)
                                 isRefreshing = false
                             }
                         },
@@ -638,19 +641,19 @@ fun ProductDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "충동구매 방지 · 고민 타이머",
+                        text = "다시 생각하기 알림 (충동구매 방지)",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = scheduledTimerDays?.let { "${it}일 뒤에 다시 물어볼게요! 알림이 예약되었습니다." }
-                            ?: "바로 사지 않고 며칠 뒤에 아직도 갖고 싶은지 알림으로 다시 물어봅니다.",
+                        text = scheduledTimerDays?.let { "${it}일 뒤 스마트폰 알림으로 다시 물어볼게요!" }
+                            ?: "목표가 알림과는 별개로, 며칠 뒤에도 여전히 필요한지 스마트폰 알림으로 다시 알려드립니다.",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (scheduledTimerDays != null) DamdaColors.SuccessMint else MaterialTheme.colorScheme.onSurface,
                         fontWeight = if (scheduledTimerDays != null) FontWeight.SemiBold else FontWeight.Normal,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(3, 7).forEach { days ->
+                        listOf(1, 3, 7).forEach { days ->
                             FilterChip(
                                 selected = scheduledTimerDays == days,
                                 onClick = {
@@ -658,7 +661,7 @@ fun ProductDetailScreen(
                                     onScheduleDeliberationReminder(currentProduct, days)
                                     scheduledTimerDays = days
                                 },
-                                label = { Text("${days}일 뒤 다시 묻기") },
+                                label = { Text("${days}일 뒤") },
                             )
                         }
                     }

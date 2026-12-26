@@ -187,6 +187,13 @@ private fun DamdaRoot(
             onScheduleDeliberationReminder = { product, days ->
                 DamdaDeliberationScheduler.schedule(context, product, days)
             },
+            onSyncAlert = { alert ->
+                scope.launch {
+                    val settings = repository.getSyncSettingsOnce()
+                    SyncAlertDispatcher.dispatch(context, settings, listOf(alert))
+                    DamdaPriceDropWidgetProvider.requestUpdate(context)
+                }
+            },
         )
         return
     }

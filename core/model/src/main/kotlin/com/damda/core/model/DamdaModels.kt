@@ -127,6 +127,7 @@ data class SyncSettings(
     val notifyTargetReached: Boolean = true,
     val notifyPriceDrop: Boolean = true,
     val notifyDiscontinued: Boolean = true,
+    val notifyDeliberation: Boolean = true,
     val lastAutoSyncDate: String? = null,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val remoteRulesUrl: String = "",
