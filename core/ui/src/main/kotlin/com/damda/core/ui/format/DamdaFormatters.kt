@@ -48,6 +48,17 @@ object DamdaFormatters {
         }
     }
 
+    /** Effective 1-item KRW price using today's FX rate for foreign items, or cached KRW price. */
+    fun effectiveKrwUnitPrice(product: Product): Long {
+        val code = CurrencyCode.fromCode(product.currencyCode)
+        val orig = product.originalCurrencyPrice
+        return if (code != CurrencyCode.KRW && orig != null) {
+            ExchangeRateStore.toKrwTruncated(orig, code)
+        } else {
+            product.currentPrice
+        }
+    }
+
     /** Secondary KRW conversion using today's exchange rate for foreign-currency items, or null for KRW. */
     fun formatTodayKrwEquivalent(product: Product): String? {
         val code = CurrencyCode.fromCode(product.currencyCode)

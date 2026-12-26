@@ -71,7 +71,7 @@ object SharePayloadExtractor {
             host.contains("coupang") -> "쿠팡"
             host.contains("musinsa") -> "무신사"
             host.contains("29cm") -> "29CM"
-            host.contains("ohou.se") || host.contains("ohouse") -> "오늘의집"
+            host.contains("ohou.se") || host.contains("ohouse") || host.contains("ozip.me") -> "오늘의집"
             host.contains("oliveyoung") -> "올리브영"
             host.contains("zigzag") -> "지그재그"
             host.contains("naver") -> "네이버"
@@ -82,6 +82,15 @@ object SharePayloadExtractor {
             host.contains("kream") -> "KREAM"
             host.contains("ably") || host.contains("a-bly") -> "에이블리"
             host.contains("kurly") -> "컬리"
+            host.contains("lotteon") -> "롯데온"
+            host.contains("wconcept") -> "W컨셉"
+            host.contains("aladin") -> "알라딘"
+            host.contains("kyobobook") -> "교보문고"
+            host.contains("hmall") -> "현대Hmall"
+            host.contains("ikea") -> "이케아"
+            host.contains("iherb") -> "아이허브"
+            host.contains("ebay") -> "이베이"
+            host.contains("qoo10") -> "큐텐"
             host.contains("uniqlo") -> "유니클로"
             host.contains("nike") -> "나이키"
             host.contains("adidas") -> "아디다스"
@@ -91,7 +100,7 @@ object SharePayloadExtractor {
             host.contains("aliexpress") -> "알리익스프레스"
             host.contains("temu") -> "테무"
             host.contains("amazon.co.jp") -> "아마존 재팬"
-            host.contains("amazon") -> "아마존"
+            host.contains("amazon") || host == "a.co" || host == "amzn.to" -> "아마존"
             else -> host.removePrefix("www.").removePrefix("m.").substringBefore('.').ifBlank { "온라인몰" }
         }
     }
@@ -123,6 +132,7 @@ object CategoryAutoSuggester {
  * Open Graph tags, and Korean mall HTML heuristics.
  */
 object HtmlProductExtractor {
+    private val jsonLdNameRegex = Regex(""""name"\s*:\s*"([^"]{2,180})"""")
     private val jsonLdPriceRegex = Regex(""""price"\s*:\s*"?(\d+(?:\.\d+)?)"?""")
     private val jsonLdCurrencyRegex = Regex(""""priceCurrency"\s*:\s*"([A-Z]{3})"""")
     private val jsonLdBrandRegex = Regex(""""brand"\s*:\s*(?:\{[^}]*"name"\s*:\s*"([^"]+)"|"([^"]+)")""")
@@ -142,12 +152,18 @@ object HtmlProductExtractor {
         Regex("""\s*\|\s*29CM.*$""", RegexOption.IGNORE_CASE),
     )
 
-    private val singleBrandMalls = setOf("유니클로", "나이키", "아디다스", "자라", "애플", "삼성")
+    private val singleBrandMalls = setOf("유니클로", "나이키", "아디다스", "자라", "애플", "삼성", "이케아")
 
-    private val discontinuedKeywords = listOf(
-        "판매가 종료", "판매종료", "판매 중지", "판매중지", "삭제된 상품", "존재하지 않는 상품", "상품을 찾을 수 없습니다",
+    private val genericOgTitles = setOf(
+        "[w concept]", "w concept", "11번가", "ssg.com", "g마켓", "옥션", "쿠팡", "롯데온", "알라딘", "교보문고",
     )
-    private val outOfStockKeywords = listOf("일시품절", "일시 품절", "품절된 상품", "재입고 알림", "sold out")
+
+    private val strongDiscontinuedKeywords = listOf(
+        "판매가 종료된 상품", "삭제된 상품", "존재하지 않는 상품", "상품을 찾을 수 없습니다",
+    )
+    private val weakDiscontinuedKeywords = listOf("판매가 종료", "판매종료", "판매 중지", "판매중지")
+    private val strongOutOfStockKeywords = listOf("품절된 상품")
+    private val weakOutOfStockKeywords = listOf("일시품절", "일시 품절")
 
     fun parseDocument(doc: Document, finalUrl: String, fallback: SharePayload? = null): ParsedProduct {
         val mallName = SharePayloadExtractor.detectMallName(finalUrl)
@@ -162,6 +178,7 @@ object HtmlProductExtractor {
         }
         val jsonLdRaw = doc.select("script[type=application/ld+json]").joinToString("\n") { it.data() }
 
+        val jsonLdName = jsonLdNameRegex.find(jsonLdRaw)?.groupValues?.getOrNull(1)?.trim()
         val jsonLdPriceDouble = jsonLdPriceRegex.find(jsonLdRaw)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
         val jsonLdCurrency = jsonLdCurrencyRegex.find(jsonLdRaw)?.groupValues?.getOrNull(1)
         val metaCurrency = listOf(
@@ -177,14 +194,14 @@ object HtmlProductExtractor {
 
         val ogTitle = doc.selectFirst("meta[property=og:title]")?.attr("content")?.trim()
         val ogImage = doc.selectFirst("meta[property=og:image]")?.attr("content")?.trim()
-        val metaPrice = listOf(
+        val metaPriceDouble = listOf(
             "meta[property=product:price:amount]",
             "meta[property=og:price:amount]",
             "meta[name=twitter:data1]",
         ).firstNotNullOfOrNull { selector ->
-            doc.selectFirst(selector)?.attr("content")
-                ?.replace(Regex("[^0-9]"), "")?.toLongOrNull()
+            doc.selectFirst(selector)?.attr("content")?.let { parseDecimalAmount(it) }
         }
+        val metaPrice = metaPriceDouble?.toLong()
         val metaBrand = doc.selectFirst("meta[property=product:brand]")?.attr("content")?.trim()
 
         // Embedded mall-specific sale prices (Uniqlo KRW promo/base, Gmarket immediate DC/promotion price first)
@@ -199,9 +216,6 @@ object HtmlProductExtractor {
         val embeddedPrice = gmarketPrice
             ?: embeddedPromoKrwRegex.find(rawHtml)?.groupValues?.getOrNull(1)?.toLongOrNull()
             ?: embeddedBaseKrwRegex.find(rawHtml)?.groupValues?.getOrNull(1)?.toLongOrNull()
-
-        val bodyText = doc.body().text()
-        val status = detectStatus(availability, bodyText)
 
         // Strip strikethrough / original (list) price elements on a clone so we never pick crossed-out 정가 (e.g. 56,300원)
         val saleDoc = doc.clone()
@@ -262,13 +276,16 @@ object HtmlProductExtractor {
             null
         }
 
-        val rawTitle = ogTitle?.takeIf { it.isNotBlank() }
+        val meaningfulOgTitle = ogTitle?.takeIf { it.isNotBlank() && it.lowercase() !in genericOgTitles }
+        val rawTitle = meaningfulOgTitle
+            ?: jsonLdName?.takeIf { it.isNotBlank() }
+            ?: doc.selectFirst("h1")?.text()?.trim()?.takeIf { it.length in 2..160 }
             ?: doc.title().takeIf { it.isNotBlank() }
             ?: fallback?.rawTitle
             ?: "상품명 입력 필요"
         val cleanTitle = cleanTitle(rawTitle)
 
-        // Foreign currency detection (Amazon / AliExpress / Temu) from currency metadata or price symbol
+        // Foreign currency detection (Amazon / AliExpress / Temu / iHerb) from currency metadata or price symbol
         val detectedCurrency = detectCurrency(
             explicitCode = jsonLdCurrency ?: metaCurrency,
             finalUrl = finalUrl,
@@ -277,6 +294,7 @@ object HtmlProductExtractor {
 
         val foreignAmount = if (detectedCurrency != CurrencyCode.KRW) {
             jsonLdPriceDouble
+                ?: metaPriceDouble
                 ?: listOf(
                     ".a-price .a-offscreen",
                     "#priceblock_ourprice",
@@ -292,8 +310,8 @@ object HtmlProductExtractor {
             null
         }
 
-        val krwBasePrice = if (detectedCurrency != CurrencyCode.KRW && foreignAmount != null) {
-            ExchangeRateStore.toKrwTruncated(foreignAmount, detectedCurrency)
+        val krwBasePrice = if (detectedCurrency != CurrencyCode.KRW) {
+            foreignAmount?.let { ExchangeRateStore.toKrwTruncated(it, detectedCurrency) }
         } else {
             remoteRulePrice
                 ?: gmarketPrice
@@ -304,6 +322,8 @@ object HtmlProductExtractor {
                 ?: bodyFallbackPrice
                 ?: fallback?.priceHint
         }
+
+        val status = detectStatus(availability, doc, hasPrice = krwBasePrice != null && krwBasePrice > 0L)
 
         val brand = remoteRuleBrand
             ?: jsonLdBrand
@@ -365,14 +385,20 @@ object HtmlProductExtractor {
         return result.trim()
     }
 
-    private fun detectStatus(availability: String, bodyText: String): ProductStatus {
+    private fun detectStatus(availability: String, doc: Document, hasPrice: Boolean): ProductStatus {
         val availLower = availability.lowercase()
-        val bodyLower = bodyText.lowercase()
+        if (availLower.contains("instock")) return ProductStatus.ACTIVE
+        if (availLower.contains("discontinued")) return ProductStatus.DISCONTINUED
+        if (availLower.contains("outofstock")) return ProductStatus.OUT_OF_STOCK
+
+        val mainDoc = doc.clone()
+        mainDoc.select("script, style, footer, nav, [class*=recommend], [class*=related], [class*=footer], [class*=banner]").remove()
+        val mainText = mainDoc.body().text().lowercase()
         return when {
-            availLower.contains("discontinued") -> ProductStatus.DISCONTINUED
-            discontinuedKeywords.any { bodyLower.contains(it) } -> ProductStatus.DISCONTINUED
-            availLower.contains("outofstock") -> ProductStatus.OUT_OF_STOCK
-            outOfStockKeywords.any { bodyLower.contains(it) } -> ProductStatus.OUT_OF_STOCK
+            strongDiscontinuedKeywords.any { mainText.contains(it) } -> ProductStatus.DISCONTINUED
+            !hasPrice && weakDiscontinuedKeywords.any { mainText.contains(it) } -> ProductStatus.DISCONTINUED
+            strongOutOfStockKeywords.any { mainText.contains(it) } -> ProductStatus.OUT_OF_STOCK
+            !hasPrice && weakOutOfStockKeywords.any { mainText.contains(it) } -> ProductStatus.OUT_OF_STOCK
             else -> ProductStatus.ACTIVE
         }
     }
@@ -428,7 +454,7 @@ class UrlParserEngine(
         return runCatching {
             client.newCall(request).execute().use { response ->
                 val finalUrl = SharePayloadExtractor.normalizeUrl(response.request.url.toString())
-                val mallName = SharePayloadExtractor.detectMallName(cleanedRequestUrl)
+                val mallName = SharePayloadExtractor.detectMallName(finalUrl)
 
                 if (response.code == 404 || response.code == 410) {
                     val title = fallback?.rawTitle ?: "판매 중지된 상품"
@@ -477,21 +503,33 @@ class UrlParserEngine(
     private fun isLoginRedirect(url: String): Boolean =
         url.contains("nidlogin") || url.contains("nid.naver.com") || url.contains("/login")
 
+    private fun isShortRedirectUrl(url: String): Boolean {
+        val host = runCatching { URI(url).host.orEmpty().lowercase() }.getOrDefault("")
+        return host in setOf("ozip.me", "a.co", "amzn.to", "11st.kr", "naver.me", "s.gmarket.co.kr", "s.click.aliexpress.com", "link.coupang.com")
+    }
+
     private fun mergeResults(stage1: ParsedProduct, stage2: ParsedProduct): ParsedProduct {
+        val useStage2Identity = stage1.status == ProductStatus.PARSE_FAILED || isShortRedirectUrl(stage1.url)
+        val mergedUrl = if (useStage2Identity && stage2.url.isNotBlank()) stage2.url else stage1.url
+        val mergedMall = if (useStage2Identity && stage2.mallName.isNotBlank()) stage2.mallName else stage1.mallName
         val mergedTitle = if (stage1.status != ProductStatus.PARSE_FAILED && stage1.title != "상품 정보 확인 필요") {
             stage1.title
         } else {
             stage2.title
         }
+        val useStage2Price = stage1.baseSalePrice == null || stage1.status == ProductStatus.PARSE_FAILED
         return ParsedProduct(
-            url = stage1.url,
-            mallName = stage1.mallName,
+            url = mergedUrl,
+            mallName = mergedMall,
             brand = stage1.brand ?: stage2.brand,
             title = mergedTitle,
             imageUrl = stage1.imageUrl ?: stage2.imageUrl,
-            baseSalePrice = stage1.baseSalePrice ?: stage2.baseSalePrice,
+            baseSalePrice = if (useStage2Price) stage2.baseSalePrice else stage1.baseSalePrice,
+            currencyCode = if (useStage2Price) stage2.currencyCode else stage1.currencyCode,
+            originalCurrencyPrice = if (useStage2Price) stage2.originalCurrencyPrice else stage1.originalCurrencyPrice,
+            suggestedOptionText = stage1.suggestedOptionText ?: stage2.suggestedOptionText,
             status = if (stage1.status == ProductStatus.PARSE_FAILED) stage2.status else stage1.status,
-            suggestedCategoryName = CategoryAutoSuggester.suggest(stage1.mallName, mergedTitle),
+            suggestedCategoryName = CategoryAutoSuggester.suggest(mergedMall, mergedTitle),
         )
     }
 }

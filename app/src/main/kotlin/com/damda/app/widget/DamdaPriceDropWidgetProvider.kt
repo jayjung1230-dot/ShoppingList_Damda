@@ -3,6 +3,7 @@ package com.damda.app.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
@@ -41,12 +42,14 @@ class DamdaPriceDropWidgetProvider : AppWidgetProvider() {
                     "아직 담아둔 상품이 없어요. 쇼핑몰에서 공유해 담아보세요!"
                 } else {
                     topItems.joinToString("\n") { p ->
-                        val drop = if (p.initialPrice > 0 && p.currentPrice < p.initialPrice) {
-                            " ▼${(((p.initialPrice - p.currentPrice) * 100) / p.initialPrice).toInt()}%"
+                        val effectivePrice = DamdaFormatters.effectiveKrwUnitPrice(p)
+                        val priceLabel = if (effectivePrice > 0L) DamdaFormatters.formatKrw(effectivePrice) else "가격 확인 중"
+                        val drop = if (p.initialPrice > 0 && effectivePrice in 1 until p.initialPrice) {
+                            " ▼${(((p.initialPrice - effectivePrice) * 100) / p.initialPrice).toInt()}%"
                         } else {
                             ""
                         }
-                        "• [${p.mallName}] ${p.title.take(18)}  ${DamdaFormatters.formatKrw(p.currentPrice)}$drop"
+                        "• [${p.mallName}] ${p.title.take(18)}  $priceLabel$drop"
                     }
                 }
 
@@ -59,6 +62,22 @@ class DamdaPriceDropWidgetProvider : AppWidgetProvider() {
                 }
             } finally {
                 pendingResult.finish()
+            }
+        }
+    }
+
+    companion object {
+        fun requestUpdate(context: Context) {
+            runCatching {
+                val manager = AppWidgetManager.getInstance(context)
+                val ids = manager.getAppWidgetIds(ComponentName(context, DamdaPriceDropWidgetProvider::class.java))
+                if (ids.isNotEmpty()) {
+                    val intent = Intent(context, DamdaPriceDropWidgetProvider::class.java).apply {
+                        action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                    }
+                    context.sendBroadcast(intent)
+                }
             }
         }
     }

@@ -178,6 +178,9 @@ interface ImpulseSavedDao {
     @Query("SELECT * FROM impulse_saved_records ORDER BY recordedAt DESC")
     fun observeAll(): Flow<List<ImpulseSavedEntity>>
 
+    @Query("SELECT * FROM impulse_saved_records ORDER BY recordedAt DESC")
+    suspend fun getAllOnce(): List<ImpulseSavedEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(record: ImpulseSavedEntity): Long
 }
@@ -213,6 +216,9 @@ interface PurchaseRecordDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(records: List<PurchaseRecordEntity>)
+
+    @Query("UPDATE purchase_records SET folderId = :fallbackFolderId WHERE folderId = :deletedFolderId")
+    suspend fun reassignFolder(deletedFolderId: Long, fallbackFolderId: Long)
 
     @Query("DELETE FROM purchase_records WHERE id = :id")
     suspend fun deleteById(id: Long)

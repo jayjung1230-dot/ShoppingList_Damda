@@ -54,9 +54,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +70,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -115,9 +120,19 @@ fun HomeScreen(
     val checkedIds = remember { mutableStateMapOf<Long, Boolean>() }
     var pendingDeleteProduct by remember { mutableStateOf<Product?>(null) }
     var showCompareSheet by remember { mutableStateOf(false) }
+    var resumeTick by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
-    // Detect copied product URL in clipboard (safe when itemCount == 0)
-    LaunchedEffect(products) {
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) resumeTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Detect copied product URL in clipboard on launch & every ON_RESUME (safe when itemCount == 0)
+    LaunchedEffect(products, resumeTick) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         val clip = cm?.primaryClip
         val clipText = if (clip != null && clip.itemCount > 0) {
@@ -183,7 +198,7 @@ fun HomeScreen(
     val selectedProducts = filteredProducts.filter {
         checkedIds[it.id] == true && it.status != ProductStatus.DISCONTINUED
     }
-    val budgetTotal = selectedProducts.sumOf { it.currentPrice * it.quantity }
+    val budgetTotal = selectedProducts.sumOf { DamdaFormatters.effectiveKrwUnitPrice(it) * it.quantity }
 
     Column(
         modifier = modifier
@@ -438,7 +453,8 @@ fun HomeScreen(
             }
         } else {
             BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                val isFoldableExpanded = maxWidth >= 600.dp
+                // Account for 80dp NavigationRail on 600dp+ foldables so 600..679dp still uses 2 columns
+                val isFoldableExpanded = maxWidth >= 500.dp
                 if (isFoldableExpanded) {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),

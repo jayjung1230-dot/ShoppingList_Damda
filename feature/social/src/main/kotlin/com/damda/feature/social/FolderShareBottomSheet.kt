@@ -115,7 +115,7 @@ fun FolderShareSheetContent(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "예상 합계 ${DamdaFormatters.formatKrw(targetProducts.sumOf { it.currentPrice * it.quantity })}",
+                    text = "예상 합계 ${DamdaFormatters.formatKrw(targetProducts.sumOf { DamdaFormatters.effectiveKrwUnitPrice(it) * it.quantity })}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

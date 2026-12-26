@@ -380,6 +380,7 @@ fun ShareSaveSheetContent(
                 onClick = {
                     val folderId = selectedFolderId ?: return@Button
                     val now = System.currentTimeMillis()
+                    val priceManuallyOverridden = parsed?.baseSalePrice != null && parsedPrice != parsed?.baseSalePrice
                     scope.launch {
                         repository.addProduct(
                             Product(
@@ -392,8 +393,8 @@ fun ShareSaveSheetContent(
                                 initialPrice = parsedPrice,
                                 currentPrice = parsedPrice,
                                 targetPrice = targetPriceText.toLongOrNull(),
-                                currencyCode = parsed?.currencyCode ?: "KRW",
-                                originalCurrencyPrice = parsed?.originalCurrencyPrice,
+                                currencyCode = if (priceManuallyOverridden) "KRW" else (parsed?.currencyCode ?: "KRW"),
+                                originalCurrencyPrice = if (priceManuallyOverridden) null else parsed?.originalCurrencyPrice,
                                 quantity = quantity,
                                 optionText = optionText.trim().takeIf { it.isNotBlank() },
                                 status = parsed?.status ?: ProductStatus.ACTIVE,
@@ -434,6 +435,7 @@ fun ShareSaveSheetContent(
                         if (newFolderName.isNotBlank()) {
                             scope.launch {
                                 val newId = repository.createFolder(newFolderName)
+                                userManuallyPickedFolder = true
                                 selectedFolderId = newId
                                 showNewFolderDialog = false
                             }

@@ -23,7 +23,7 @@ object WishlistShareFormatter {
 
     fun buildShareText(folderTitle: String, products: List<Product>): String {
         val active = products.filter { it.status != ProductStatus.DISCONTINUED }
-        val total = active.sumOf { it.currentPrice * it.quantity }
+        val total = active.sumOf { DamdaFormatters.effectiveKrwUnitPrice(it) * it.quantity }
         return buildString {
             appendLine("[Damda 위시리스트 · $folderTitle]")
             appendLine("총 ${active.size}개 · 합계 ${DamdaFormatters.formatKrw(total)}")
@@ -36,7 +36,7 @@ object WishlistShareFormatter {
                 ).joinToString(" / ")
                 val optSuffix = if (optQty.isNotBlank()) " ($optQty)" else ""
                 appendLine("${idx + 1}. [$brandPrefix${p.mallName}] ${p.title}$optSuffix")
-                appendLine("   ${DamdaFormatters.formatKrw(p.currentPrice * p.quantity)}")
+                appendLine("   ${DamdaFormatters.formatKrw(DamdaFormatters.effectiveKrwUnitPrice(p) * p.quantity)}")
                 appendLine("   ${p.url}")
             }
             appendLine()
@@ -95,7 +95,7 @@ object WishlistShareFormatter {
             textAlign = Paint.Align.RIGHT
         }
 
-        val totalAmount = items.sumOf { it.currentPrice * it.quantity }
+        val totalAmount = items.sumOf { DamdaFormatters.effectiveKrwUnitPrice(it) * it.quantity }
         canvas.drawText("DAMDA WISHBOARD", 64f, 96f, brandPaint)
         canvas.drawText(folderTitle, 64f, 168f, titlePaint)
         canvas.drawText(
@@ -115,7 +115,7 @@ object WishlistShareFormatter {
 
             val trimmedTitle = if (item.title.length > 22) item.title.take(22) + "…" else item.title
             canvas.drawText(trimmedTitle, 92f, y + 96f, itemTitlePaint)
-            canvas.drawText(DamdaFormatters.formatKrw(item.currentPrice * item.quantity), width - 92f, y + 96f, itemPricePaint)
+            canvas.drawText(DamdaFormatters.formatKrw(DamdaFormatters.effectiveKrwUnitPrice(item) * item.quantity), width - 92f, y + 96f, itemPricePaint)
             y += rowHeight
         }
 

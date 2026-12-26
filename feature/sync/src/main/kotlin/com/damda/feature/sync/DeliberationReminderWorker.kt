@@ -35,6 +35,7 @@ class DeliberationReminderWorker(
             notificationId = 50_000 + productId.toInt(),
             title = "Damda 고민 타이머 (${days}일 경과)",
             body = "${days}일 전 담은 [${product.mallName}] ${product.title} (${krw}원), 아직도 필요하신가요?",
+            productId = product.id,
         )
         return Result.success()
     }

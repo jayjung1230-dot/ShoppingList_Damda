@@ -402,6 +402,7 @@ class DamdaRepository(
         val etcFolder = database.folderDao().findByName("기타")
         if (etcFolder != null && etcFolder.id != folderId) {
             database.productDao().reassignFolder(folderId, etcFolder.id)
+            database.purchaseRecordDao().reassignFolder(folderId, etcFolder.id)
         }
         database.folderDao().deleteById(folderId)
     }
@@ -419,7 +420,7 @@ class DamdaRepository(
 
     suspend fun exportBackupJson(): String {
         val root = JSONObject()
-        root.put("version", 1)
+        root.put("version", 2)
         root.put("exportedAt", System.currentTimeMillis())
 
         val foldersArr = JSONArray()
@@ -484,6 +485,34 @@ class DamdaRepository(
             )
         }
         root.put("purchaseRecords", purchasesArr)
+
+        val priceRecordsArr = JSONArray()
+        database.priceRecordDao().getAllOnce().forEach { pr ->
+            priceRecordsArr.put(
+                JSONObject().apply {
+                    put("productId", pr.productId)
+                    put("price", pr.price)
+                    put("status", pr.status)
+                    put("recordedAt", pr.recordedAt)
+                },
+            )
+        }
+        root.put("priceRecords", priceRecordsArr)
+
+        val impulseArr = JSONArray()
+        database.impulseSavedDao().getAllOnce().forEach { imp ->
+            impulseArr.put(
+                JSONObject().apply {
+                    put("title", imp.title)
+                    put("mallName", imp.mallName)
+                    put("savedAmount", imp.savedAmount)
+                    put("deliberationDays", imp.deliberationDays)
+                    put("recordedAt", imp.recordedAt)
+                },
+            )
+        }
+        root.put("impulseSavedRecords", impulseArr)
+
         return root.toString(2)
     }
 
@@ -517,7 +546,8 @@ class DamdaRepository(
             }
         }
 
-        // 2. Restore products without cascading deletes on existing URLs
+        // 2. Restore products preserving isPurchased & memo without cascading deletes
+        val productIdMap = mutableMapOf<Long, Long>()
         val productsArr = root.optJSONArray("products")
         if (productsArr != null) {
             val defaultFolderId = database.folderDao().findByName("기타")?.id ?: 1L
@@ -525,9 +555,12 @@ class DamdaRepository(
                 val obj = productsArr.getJSONObject(i)
                 val url = obj.optString("url")
                 if (url.isNotBlank()) {
+                    val oldProductId = obj.optLong("id", -1L)
                     val rawFolderId = obj.optLong("folderId", defaultFolderId)
                     val mappedFolderId = folderIdMap[rawFolderId] ?: defaultFolderId
                     val price = obj.optLong("currentPrice", 0L)
+                    val isPurchased = obj.optBoolean("isPurchased", false)
+                    val memo = obj.optString("memo").takeIf { it.isNotBlank() && it != "null" }
                     val product = Product(
                         folderId = mappedFolderId,
                         url = url,
@@ -543,44 +576,129 @@ class DamdaRepository(
                         originalCurrencyPrice = if (obj.isNull("originalCurrencyPrice")) null else obj.optDouble("originalCurrencyPrice"),
                         quantity = obj.optInt("quantity", 1).coerceAtLeast(1),
                         optionText = obj.optString("optionText").takeIf { it.isNotBlank() && it != "null" },
-                        memo = obj.optString("memo").takeIf { it.isNotBlank() && it != "null" },
+                        memo = memo,
                         status = runCatching { ProductStatus.valueOf(obj.optString("status", "ACTIVE")) }
                             .getOrDefault(ProductStatus.ACTIVE),
-                        isPurchased = obj.optBoolean("isPurchased", false),
+                        isPurchased = isPurchased,
                         createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
                         lastCheckedAt = obj.optLong("lastCheckedAt", System.currentTimeMillis()),
                     )
-                    addProduct(product)
+                    val existing = database.productDao().getByUrl(url)
+                    val localProductId = if (existing != null) {
+                        val nextLowest = listOf(existing.lowestPrice, product.lowestPrice, price)
+                            .filter { it > 0L }.minOrNull() ?: price
+                        database.productDao().update(
+                            existing.copy(
+                                folderId = product.folderId,
+                                mallName = product.mallName,
+                                brand = product.brand ?: existing.brand,
+                                title = product.title,
+                                imageUrl = product.imageUrl ?: existing.imageUrl,
+                                currentPrice = product.currentPrice,
+                                lowestPrice = nextLowest,
+                                targetPrice = product.targetPrice ?: existing.targetPrice,
+                                currencyCode = product.currencyCode,
+                                originalCurrencyPrice = product.originalCurrencyPrice ?: existing.originalCurrencyPrice,
+                                quantity = product.quantity,
+                                optionText = product.optionText ?: existing.optionText,
+                                memo = product.memo ?: existing.memo,
+                                status = product.status.name,
+                                isPurchased = existing.isPurchased || product.isPurchased,
+                                lastCheckedAt = product.lastCheckedAt,
+                            ),
+                        )
+                        existing.id
+                    } else {
+                        database.productDao().insert(product.toEntity())
+                    }
+                    if (oldProductId > 0L) productIdMap[oldProductId] = localProductId
                     importedCount++
                 }
             }
         }
 
-        // 3. Restore purchase records with mapped folderId
+        // 3. Restore price history records (deduplicated)
+        val priceRecordsArr = root.optJSONArray("priceRecords")
+        if (priceRecordsArr != null) {
+            val existingPriceKeys = database.priceRecordDao().getAllOnce()
+                .map { "${it.productId}:${it.recordedAt}:${it.price}" }.toHashSet()
+            for (i in 0 until priceRecordsArr.length()) {
+                val obj = priceRecordsArr.getJSONObject(i)
+                val localProductId = productIdMap[obj.optLong("productId", -1L)] ?: continue
+                val recordedAt = obj.optLong("recordedAt", 0L)
+                val price = obj.optLong("price", 0L)
+                val key = "$localProductId:$recordedAt:$price"
+                if (existingPriceKeys.add(key)) {
+                    database.priceRecordDao().insert(
+                        PriceRecordEntity(
+                            productId = localProductId,
+                            price = price,
+                            status = obj.optString("status", ProductStatus.ACTIVE.name),
+                            recordedAt = recordedAt,
+                        ),
+                    )
+                }
+            }
+        }
+
+        // 4. Restore purchase records with mapped folderId (deduplicated)
         val purchasesArr = root.optJSONArray("purchaseRecords")
         if (purchasesArr != null) {
+            val existingPurchaseKeys = database.purchaseRecordDao().getAllOnce()
+                .map { "${it.title}|${it.mallName}|${it.purchasedAt}|${it.purchasedPrice}" }.toHashSet()
             for (i in 0 until purchasesArr.length()) {
                 val obj = purchasesArr.getJSONObject(i)
+                val title = obj.optString("title", "구매 이력")
+                val mallName = obj.optString("mallName", "기타")
+                val purchasedAt = obj.optLong("purchasedAt", System.currentTimeMillis())
+                val purchasedPrice = obj.optLong("purchasedPrice", 0L)
+                val key = "$title|$mallName|$purchasedAt|$purchasedPrice"
+                if (!existingPurchaseKeys.add(key)) continue
                 val rawFolderId = if (obj.isNull("folderId")) null else obj.optLong("folderId")
                 val mappedFolderId = rawFolderId?.let { folderIdMap[it] ?: it }
                 database.purchaseRecordDao().insert(
                     PurchaseRecordEntity(
                         productId = null,
                         folderId = mappedFolderId,
-                        title = obj.optString("title", "구매 이력"),
-                        mallName = obj.optString("mallName", "기타"),
+                        title = title,
+                        mallName = mallName,
                         brand = obj.optString("brand").takeIf { it.isNotBlank() && it != "null" },
-                        purchasedPrice = obj.optLong("purchasedPrice", 0L),
+                        purchasedPrice = purchasedPrice,
                         originalPrice = if (obj.isNull("originalPrice")) null else obj.optLong("originalPrice"),
                         quantity = obj.optInt("quantity", 1).coerceAtLeast(1),
                         sourceType = obj.optString("sourceType", PurchaseSourceType.MANUAL.name),
-                        purchasedAt = obj.optLong("purchasedAt", System.currentTimeMillis()),
+                        purchasedAt = purchasedAt,
                         memo = obj.optString("memo").takeIf { it.isNotBlank() && it != "null" },
                     ),
                 )
                 importedCount++
             }
         }
+
+        // 5. Restore impulse-saved records (deduplicated)
+        val impulseArr = root.optJSONArray("impulseSavedRecords")
+        if (impulseArr != null) {
+            val existingImpulseKeys = database.impulseSavedDao().getAllOnce()
+                .map { "${it.title}|${it.recordedAt}|${it.savedAmount}" }.toHashSet()
+            for (i in 0 until impulseArr.length()) {
+                val obj = impulseArr.getJSONObject(i)
+                val title = obj.optString("title", "고민 후 삭제")
+                val recordedAt = obj.optLong("recordedAt", System.currentTimeMillis())
+                val savedAmount = obj.optLong("savedAmount", 0L)
+                val key = "$title|$recordedAt|$savedAmount"
+                if (!existingImpulseKeys.add(key)) continue
+                database.impulseSavedDao().insert(
+                    ImpulseSavedEntity(
+                        title = title,
+                        mallName = obj.optString("mallName", "기타"),
+                        savedAmount = savedAmount,
+                        deliberationDays = obj.optInt("deliberationDays", 0),
+                        recordedAt = recordedAt,
+                    ),
+                )
+            }
+        }
+
         return importedCount
     }
 }

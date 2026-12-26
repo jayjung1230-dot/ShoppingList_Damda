@@ -782,6 +782,7 @@ fun ProductDetailScreen(
                 TextButton(
                     onClick = {
                         val updatedPrice = editPrice.toLongOrNull() ?: currentProduct.currentPrice
+                        val priceManuallyChanged = updatedPrice != currentProduct.currentPrice
                         scope.launch {
                             repository.updateProduct(
                                 currentProduct.copy(
@@ -790,6 +791,8 @@ fun ProductDetailScreen(
                                     mallName = editMall.trim().ifBlank { currentProduct.mallName },
                                     currentPrice = updatedPrice,
                                     lowestPrice = minOf(currentProduct.lowestPrice, updatedPrice),
+                                    currencyCode = if (priceManuallyChanged) "KRW" else currentProduct.currencyCode,
+                                    originalCurrencyPrice = if (priceManuallyChanged) null else currentProduct.originalCurrencyPrice,
                                     folderId = editFolderId,
                                     optionText = editOption.trim().takeIf { it.isNotBlank() },
                                     memo = editMemo.trim().takeIf { it.isNotBlank() },
@@ -842,7 +845,7 @@ fun ProductDetailScreen(
     }
 
     if (showPurchaseDialog) {
-        val defaultTotal = currentProduct.currentPrice * currentProduct.quantity
+        val defaultTotal = DamdaFormatters.effectiveKrwUnitPrice(currentProduct) * currentProduct.quantity
         var actualPriceText by remember { mutableStateOf(defaultTotal.toString()) }
         var memo by remember { mutableStateOf(currentProduct.memo.orEmpty()) }
         AlertDialog(
@@ -898,13 +901,14 @@ fun ProductDetailScreen(
 
     if (showDeleteDialog) {
         var recordImpulseDefense by remember(currentProduct.id) { mutableStateOf(true) }
+        val deleteTotal = DamdaFormatters.effectiveKrwUnitPrice(currentProduct) * currentProduct.quantity
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text("상품 삭제") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("이 상품과 가격 기록을 모두 삭제할까요?")
-                    if (currentProduct.currentPrice > 0L) {
+                    if (deleteTotal > 0L) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.clickable { recordImpulseDefense = !recordImpulseDefense },
@@ -914,7 +918,7 @@ fun ProductDetailScreen(
                                 onCheckedChange = { recordImpulseDefense = it },
                             )
                             Text(
-                                text = "고민 끝에 안 산 금액(${DamdaFormatters.formatKrw(currentProduct.currentPrice)})을 충동구매 방어 리포트에 기록",
+                                text = "고민 끝에 안 산 금액(${DamdaFormatters.formatKrw(deleteTotal)})을 충동구매 방어 리포트에 기록",
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }

@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.damda.core.currency.ExchangeRateStore
 import com.damda.core.data.DamdaRepository
 import com.damda.core.data.SyncAlertEvent
 import com.damda.core.data.SyncBatchSummary
@@ -46,6 +47,7 @@ object SyncAlertDispatcher {
                     notificationId = event.productId.toInt(),
                     title = "Damda 가격 알림",
                     body = message,
+                    productId = event.productId,
                 )
             }
         }
@@ -60,6 +62,7 @@ object DailyLaunchSyncManager {
         val settings = repository.getSyncSettingsOnce()
         val today = LocalDate.now().toString()
         if (settings.lastAutoSyncDate == today) return null
+        ExchangeRateStore.refreshDailyRatesIfNeeded()
         val summary = repository.refreshAllActiveProducts()
         SyncAlertDispatcher.dispatch(context, settings, summary.alerts)
         return summary
@@ -74,6 +77,7 @@ class PeriodicPriceSyncWorker(
         val provider = applicationContext as? DamdaSyncRepositoryProvider ?: return Result.success()
         val repository = provider.provideDamdaRepository()
         val settings = repository.getSyncSettingsOnce()
+        ExchangeRateStore.refreshDailyRatesIfNeeded()
         val summary = repository.refreshAllActiveProducts()
         SyncAlertDispatcher.dispatch(applicationContext, settings, summary.alerts)
         return Result.success()

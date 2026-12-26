@@ -292,7 +292,7 @@ fun SettingsScreen(
                     }
                 }
                 folders.forEachIndexed { idx, folder ->
-                    if (idx > 0) HorizontalDivider(color = DamdaColors.SurfaceGray)
+                    if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,

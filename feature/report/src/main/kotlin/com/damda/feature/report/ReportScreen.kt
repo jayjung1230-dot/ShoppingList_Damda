@@ -127,18 +127,19 @@ fun ReportScreen(
     val categorySlices = remember(purchases, folders) {
         if (totalSpent <= 0L) return@remember emptyList<CategorySlice>()
         val folderMap = folders.associateBy { it.id }
-        purchases.groupBy { it.folderId }
-            .map { (folderId, list) ->
-                val folder = folderId?.let { folderMap[it] }
-                val amount = list.sumOf { it.purchasedPrice }
-                CategorySlice(
-                    name = folder?.name ?: "기타",
-                    color = folder?.let { Color(it.colorHex) } ?: DamdaColors.MutedText,
-                    amount = amount,
-                    percent = ((amount * 100) / totalSpent).toInt().coerceAtLeast(1),
-                )
-            }
-            .sortedByDescending { it.amount }
+        purchases.groupBy { purchase ->
+            val folder = purchase.folderId?.let { folderMap[it] }
+            folder?.name ?: "기타"
+        }.map { (name, list) ->
+            val firstFolder = list.firstNotNullOfOrNull { p -> p.folderId?.let { folderMap[it] } }
+            val amount = list.sumOf { it.purchasedPrice }
+            CategorySlice(
+                name = name,
+                color = firstFolder?.let { Color(it.colorHex) } ?: DamdaColors.MutedText,
+                amount = amount,
+                percent = ((amount * 100) / totalSpent).toInt().coerceAtLeast(1),
+            )
+        }.sortedByDescending { it.amount }
     }
 
     val mallRanks = remember(purchases) {
@@ -348,7 +349,7 @@ fun ReportScreen(
                                 text = DamdaFormatters.formatCompactKrw(bucket.total),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isLatest) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isLatest) DamdaColors.DeepIndigo else DamdaColors.MutedText,
+                                color = if (isLatest) MaterialTheme.colorScheme.onSurface else DamdaColors.MutedText,
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Box(
@@ -443,7 +444,7 @@ fun ReportScreen(
                         }
                     }
 
-                    HorizontalDivider(color = DamdaColors.SurfaceGray)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
@@ -466,7 +467,7 @@ fun ReportScreen(
                                 .fillMaxWidth()
                                 .height(10.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(DamdaColors.SurfaceGray),
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
                         ) {
                             if (wishlistRatio > 0) {
                                 Box(
@@ -537,7 +538,7 @@ fun ReportScreen(
                                     .fillMaxWidth()
                                     .height(8.dp)
                                     .clip(RoundedCornerShape(4.dp))
-                                    .background(DamdaColors.SurfaceGray),
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -664,7 +665,10 @@ fun ReportScreen(
             onDismissRequest = { showManualEntryDialog = false },
             title = { Text("수동 구매 이력 입력") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
@@ -696,7 +700,7 @@ fun ReportScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        folders.take(6).forEach { folder ->
+                        folders.forEach { folder ->
                             FilterChip(
                                 selected = selectedFolderId == folder.id,
                                 onClick = { selectedFolderId = folder.id },

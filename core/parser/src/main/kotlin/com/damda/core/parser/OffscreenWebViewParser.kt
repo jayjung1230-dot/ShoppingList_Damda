@@ -61,7 +61,7 @@ class AndroidWebViewHtmlFetcher(
                     }
 
                     cont.invokeOnCancellation {
-                        complete(null)
+                        mainScope.launch { complete(null) }
                     }
 
                     webView.settings.apply {
@@ -86,9 +86,9 @@ class AndroidWebViewHtmlFetcher(
                                     if (finished) return@launch
                                     val snapshot = evaluateHtml(view)
                                     if (!snapshot.isNullOrBlank()) {
-                                        val hasKrwPrice = krwHintRegex.containsMatchIn(snapshot)
-                                        Log.d("DamdaParser", "WebView poll #$attempt len=${snapshot.length} hasKrw=$hasKrwPrice")
-                                        if (hasKrwPrice || attempt == 9) {
+                                        val hasPriceHint = priceHintRegex.containsMatchIn(snapshot)
+                                        Log.d("DamdaParser", "WebView poll #$attempt len=${snapshot.length} hasPrice=$hasPriceHint")
+                                        if (hasPriceHint || attempt == 9) {
                                             complete(RenderedPage(finalUrl = currentUrl, html = snapshot))
                                             return@launch
                                         }
@@ -132,6 +132,6 @@ class AndroidWebViewHtmlFetcher(
     }
 
     companion object {
-        private val krwHintRegex = Regex("""\d{1,3}(?:,\d{3})+\s*원""")
+        private val priceHintRegex = Regex("""(?:\d{1,3}(?:,\d{3})+\s*원|(?:\$|US\$|€|£|¥)\s*\d+(?:,\d{3})*(?:\.\d{1,2})?)""")
     }
 }

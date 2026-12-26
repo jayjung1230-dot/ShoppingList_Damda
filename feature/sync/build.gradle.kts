@@ -14,6 +14,7 @@ android {
 }
 
 dependencies {
+    implementation(projects.core.currency)
     implementation(projects.core.data)
     implementation(projects.core.notification)
     implementation(libs.androidx.work.runtime.ktx)

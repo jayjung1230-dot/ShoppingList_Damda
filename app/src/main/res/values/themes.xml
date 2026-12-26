@@ -4,6 +4,8 @@
         <item name="android:windowBackground">@color/damda_splash_bg</item>
         <item name="android:statusBarColor">@color/damda_splash_bg</item>
         <item name="android:navigationBarColor">@color/damda_splash_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 
     <style name="Theme.Damda.Translucent" parent="android:Theme.Material.Light.NoActionBar">

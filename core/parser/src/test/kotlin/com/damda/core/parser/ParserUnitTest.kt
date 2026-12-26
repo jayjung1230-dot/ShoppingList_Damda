@@ -106,4 +106,65 @@ class ParserUnitTest {
         assertEquals(29.99, result.originalCurrencyPrice!!, 0.001)
         assertEquals(43_485L, result.baseSalePrice)
     }
+
+    @Test
+    fun parseDocument_doesNotFalsePositiveOutOfStockOnOptionRestockText() {
+        val html = """
+            <html>
+            <head>
+              <meta property="og:title" content="[W CONCEPT]" />
+              <script type="application/ld+json">
+                {
+                  "@type": "Product",
+                  "name": "캐시미어 블렌드 코트 블랙",
+                  "offers": { "price": "257000", "priceCurrency": "KRW", "availability": "https://schema.org/InStock" }
+                }
+              </script>
+            </head>
+            <body>
+              <div>품절 옵션 재입고 알림 신청</div>
+              <footer>일부 상품은 판매종료 될 수 있습니다.</footer>
+            </body>
+            </html>
+        """.trimIndent()
+        val doc = Jsoup.parse(html, "https://m.wconcept.co.kr/Product/301062004")
+        val result = HtmlProductExtractor.parseDocument(doc, "https://m.wconcept.co.kr/Product/301062004")
+
+        assertEquals("W컨셉", result.mallName)
+        assertEquals("캐시미어 블렌드 코트 블랙", result.title)
+        assertEquals(257_000L, result.baseSalePrice)
+        assertEquals(ProductStatus.ACTIVE, result.status)
+        assertEquals("블랙", result.suggestedOptionText)
+    }
+
+    @Test
+    fun parseDocument_parsesDecimalMetaPriceForOverseasSites() {
+        val html = """
+            <html>
+            <head>
+              <meta property="og:title" content="Vitamin C 1000mg" />
+              <meta property="product:price:amount" content="12.50" />
+              <meta property="product:price:currency" content="USD" />
+            </head>
+            <body>In stock</body>
+            </html>
+        """.trimIndent()
+        val doc = Jsoup.parse(html, "https://kr.iherb.com/pr/vitamin-c/61864")
+        val result = HtmlProductExtractor.parseDocument(doc, "https://kr.iherb.com/pr/vitamin-c/61864")
+
+        assertEquals("아이허브", result.mallName)
+        assertEquals("USD", result.currencyCode)
+        assertEquals(12.50, result.originalCurrencyPrice!!, 0.001)
+        assertEquals(18_125L, result.baseSalePrice)
+    }
+
+    @Test
+    fun detectMallName_mapsAdditionalMallsAndShortRedirectDomains() {
+        assertEquals("롯데온", SharePayloadExtractor.detectMallName("https://www.lotteon.com/p/product/LO1"))
+        assertEquals("알라딘", SharePayloadExtractor.detectMallName("https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=1"))
+        assertEquals("교보문고", SharePayloadExtractor.detectMallName("https://product.kyobobook.co.kr/detail/S001"))
+        assertEquals("이케아", SharePayloadExtractor.detectMallName("https://www.ikea.com/kr/ko/p/malm-1/"))
+        assertEquals("오늘의집", SharePayloadExtractor.detectMallName("https://ozip.me/abc123"))
+        assertEquals("아마존", SharePayloadExtractor.detectMallName("https://a.co/d/abc123"))
+    }
 }
