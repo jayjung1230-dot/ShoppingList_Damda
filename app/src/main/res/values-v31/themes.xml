@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Damda" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/damda_splash_bg</item>
+        <item name="android:statusBarColor">@color/damda_splash_bg</item>
+        <item name="android:navigationBarColor">@color/damda_splash_bg</item>
+        <!-- Suppress Android 12+ default launcher icon splash so only DamdaSplashScreen renders -->
+        <item name="android:windowSplashScreenBackground">@color/damda_splash_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
+    </style>
+
+    <style name="Theme.Damda.Translucent" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+    </style>
+</resources>

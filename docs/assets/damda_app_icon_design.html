@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Damda - Minimal Mobile App Icon</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen flex items-center justify-center bg-[#F4F6FA] p-8">
+    <!-- Damda Signature D App Icon (512x512 Reference) -->
+    <div class="w-72 h-72 rounded-[22.5%] overflow-hidden shadow-2xl">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%" role="img" aria-label="Damda App Icon">
+            <defs>
+                <linearGradient id="indigoBg" x1="12%" y1="8%" x2="88%" y2="95%">
+                    <stop offset="0%" stop-color="#4C6EF5" />
+                    <stop offset="42%" stop-color="#3B5BDB" />
+                    <stop offset="100%" stop-color="#182759" />
+                </linearGradient>
+                <radialGradient id="topGlow" cx="22%" cy="18%" r="65%">
+                    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16" />
+                    <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+                </radialGradient>
+            </defs>
+            <rect width="512" height="512" fill="url(#indigoBg)" />
+            <rect width="512" height="512" fill="url(#topGlow)" />
+            <g fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linejoin="miter" stroke-miterlimit="10">
+                <path d="M 156 168 L 228 168 C 294 168 326 204 326 256 C 326 308 294 344 228 344 L 156 344 Z" />
+                <path d="M 186 138 L 244 138 C 316 138 356 188 356 256 C 356 324 316 374 244 374 L 186 374 Z" />
+            </g>
+        </svg>
+    </div>
+</body>
+</html>

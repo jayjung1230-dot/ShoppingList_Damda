@@ -1,0 +1,70 @@
+package com.damda.feature.sync
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.damda.core.model.Product
+import com.damda.core.notification.DamdaNotifier
+import kotlinx.coroutines.flow.firstOrNull
+import java.text.NumberFormat
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+class DeliberationReminderWorker(
+    appContext: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(appContext, params) {
+
+    override suspend fun doWork(): Result {
+        val productId = inputData.getLong(KEY_PRODUCT_ID, -1L)
+        val days = inputData.getInt(KEY_DAYS, 3)
+        if (productId <= 0L) return Result.success()
+
+        val provider = applicationContext as? DamdaSyncRepositoryProvider ?: return Result.success()
+        val product = provider.provideDamdaRepository().observeProduct(productId).firstOrNull()
+        // Only remind if the item is still in the active wishlist (not purchased or deleted)
+        if (product == null || product.isPurchased) return Result.success()
+
+        val krw = NumberFormat.getNumberInstance(Locale.KOREA).format(product.currentPrice)
+        DamdaNotifier.notifyPriceEvent(
+            context = applicationContext,
+            notificationId = 50_000 + productId.toInt(),
+            title = "Damda 고민 타이머 (${days}일 경과)",
+            body = "${days}일 전 담은 [${product.mallName}] ${product.title} (${krw}원), 아직도 필요하신가요?",
+        )
+        return Result.success()
+    }
+
+    companion object {
+        const val KEY_PRODUCT_ID = "product_id"
+        const val KEY_DAYS = "days"
+    }
+}
+
+object DamdaDeliberationScheduler {
+    fun schedule(
+        context: Context,
+        product: Product,
+        days: Int,
+    ) {
+        val data = Data.Builder()
+            .putLong(DeliberationReminderWorker.KEY_PRODUCT_ID, product.id)
+            .putInt(DeliberationReminderWorker.KEY_DAYS, days)
+            .build()
+
+        val request = OneTimeWorkRequestBuilder<DeliberationReminderWorker>()
+            .setInitialDelay(days.toLong(), TimeUnit.DAYS)
+            .setInputData(data)
+            .build()
+
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "damda_deliberation_${product.id}",
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
+    }
+}
